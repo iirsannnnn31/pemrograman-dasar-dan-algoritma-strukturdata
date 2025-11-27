@@ -1,0 +1,143 @@
+# tic_tac_toe.py
+# Tic-Tac-Toe console game
+# Pilihan: 1) 2 pemain lokal  2) vs komputer (AI minimax)
+
+import math
+import random
+
+EMPTY = " "
+PLAYER_X = "X"
+PLAYER_O = "O"
+
+def print_board(board):
+    print()
+    print(f" {board[0]} | {board[1]} | {board[2]} ")
+    print("---+---+---")
+    print(f" {board[3]} | {board[4]} | {board[5]} ")
+    print("---+---+---")
+    print(f" {board[6]} | {board[7]} | {board[8]} ")
+    print()
+
+def available_moves(board):
+    return [i for i,c in enumerate(board) if c == EMPTY]
+
+def winner(board):
+    wins = [
+        (0,1,2),(3,4,5),(6,7,8),
+        (0,3,6),(1,4,7),(2,5,8),
+        (0,4,8),(2,4,6)
+    ]
+    for a,b,c in wins:
+        if board[a] != EMPTY and board[a] == board[b] == board[c]:
+            return board[a]
+    if EMPTY not in board:
+        return "Draw"
+    return None
+
+def player_move(board, player):
+    while True:
+        try:
+            move = int(input(f"Giliran {player}. Masukkan posisi (1-9): ")) - 1
+            if move in available_moves(board):
+                board[move] = player
+                return
+            else:
+                print("Posisi tidak valid atau sudah terisi.")
+        except ValueError:
+            print("Masukkan angka antara 1 sampai 9.")
+
+# Minimax untuk AI (X atau O)
+def minimax(board, depth, is_maximizing, ai_player, human_player):
+    win = winner(board)
+    if win == ai_player:
+        return 10 - depth
+    elif win == human_player:
+        return depth - 10
+    elif win == "Draw":
+        return 0
+
+    if is_maximizing:
+        best = -math.inf
+        for m in available_moves(board):
+            board[m] = ai_player
+            score = minimax(board, depth+1, False, ai_player, human_player)
+            board[m] = EMPTY
+            best = max(best, score)
+        return best
+    else:
+        best = math.inf
+        for m in available_moves(board):
+            board[m] = human_player
+            score = minimax(board, depth+1, True, ai_player, human_player)
+            board[m] = EMPTY
+            best = min(best, score)
+        return best
+
+def ai_move(board, ai_player, human_player):
+    best_score = -math.inf
+    best_move = None
+    for m in available_moves(board):
+        board[m] = ai_player
+        score = minimax(board, 0, False, ai_player, human_player)
+        board[m] = EMPTY
+        if score > best_score:
+            best_score = score
+            best_move = m
+    # fallback random
+    if best_move is None:
+        best_move = random.choice(available_moves(board))
+    board[best_move] = ai_player
+    print(f"Komputer ({ai_player}) memilih posisi {best_move+1}")
+
+def main():
+    print("=== Tic-Tac-Toe ===")
+    mode = None
+    while mode not in ["1","2"]:
+        mode = input("Pilih mode: 1) 2 pemain  2) vs Komputer : ").strip()
+
+    board = [EMPTY]*9
+    current = PLAYER_X
+
+    if mode == "1":
+        # 2 pemain lokal
+        while True:
+            print_board(board)
+            player_move(board, current)
+            w = winner(board)
+            if w:
+                print_board(board)
+                if w == "Draw":
+                    print("Permainan seri.")
+                else:
+                    print(f"Pemenang: {w}")
+                break
+            current = PLAYER_O if current == PLAYER_X else PLAYER_X
+
+    else:
+        # vs AI
+        # pilih siapa mulai
+        choice = None
+        while choice not in ["X","O","x","o"]:
+            choice = input("Pilih simbol Anda (X/O). X mulai dulu: ").strip()
+        human = choice.upper()
+        ai = PLAYER_O if human == PLAYER_X else PLAYER_X
+
+        while True:
+            print_board(board)
+            if current == human:
+                player_move(board, human)
+            else:
+                ai_move(board, ai, human)
+
+            w = winner(board)
+            if w:
+                print_board(board)
+                if w == "Draw":
+                    print("Permainan seri.")
+                else:
+                    print(f"Pemenang: {w}")
+                break
+            current = PLAYER_O if current == PLAYER_X else PLAYER_X
+
+if __name__ == "__main__":
+    main()
