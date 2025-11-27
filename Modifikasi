@@ -1,0 +1,355 @@
+import tkinter as tk
+from tkinter import messagebox
+import math
+import random
+
+# Optional sound via pygame; fallback to bell()
+try:
+    import pygame
+    pygame.mixer.init()
+    HAVE_PYGAME = True
+except Exception:
+    HAVE_PYGAME = False
+
+# Load sound files if available
+if HAVE_PYGAME:
+    try:
+        CLICK_SOUND = pygame.mixer.Sound("click.wav")
+    except:
+        CLICK_SOUND = None
+    try:
+        WIN_SOUND = pygame.mixer.Sound("win.wav")
+    except:
+        WIN_SOUND = None
+else:
+    CLICK_SOUND = None
+    WIN_SOUND = None
+
+def play_sound(root, kind="click"):
+    if HAVE_PYGAME:
+        try:
+            if kind == "click" and CLICK_SOUND:
+                CLICK_SOUND.play(); return
+            if kind == "win" and WIN_SOUND:
+                WIN_SOUND.play(); return
+        except:
+            pass
+
+    try:
+        root.bell()
+    except:
+        pass
+
+
+# ==================== THEME ==================== #
+BG     = "#1e1e2f"
+BTN_BG = "#2c2c3a"
+BTN_HV = "#3c3c4a"
+TEXT   = "#ffffff"
+ACCENT = "#00e1ff"
+RED    = "#ff6f6f"
+YELLOW = "#ffd700"
+
+WINS = [
+    (0,1,2),(3,4,5),(6,7,8),
+    (0,3,6),(1,4,7),(2,5,8),
+    (0,4,8),(2,4,6)
+]
+
+# ===============================================================
+#                    MAIN APPLICATION (MENU)
+# ===============================================================
+class MainApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Tic Tac Toe")
+        self.root.geometry("420x420")
+        self.root.configure(bg=BG)
+
+        self.show_welcome()
+
+    # -------------------- Welcome Screen -------------------- #
+    def show_welcome(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        title = tk.Label(self.root, text="SELAMAT DATANG",
+                         font=("Segoe UI", 26, "bold"), fg=ACCENT, bg=BG)
+        title.pack(pady=(40,10))
+
+        sub = tk.Label(self.root, text="Game Tic Tac Toe",
+                       font=("Segoe UI", 16), fg=TEXT, bg=BG)
+        sub.pack(pady=(0,40))
+
+        start_btn = self.make_button("Mulai Permainan", self.show_menu)
+        start_btn.pack(pady=10)
+
+        exit_btn = self.make_button("Keluar", self.root.quit)
+        exit_btn.pack(pady=10)
+
+    # -------------------- Main Menu -------------------------- #
+    def show_menu(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        title = tk.Label(self.root, text="MENU UTAMA",
+                         font=("Segoe UI", 24, "bold"), fg=ACCENT, bg=BG)
+        title.pack(pady=30)
+
+        play_btn = self.make_button("Main Game", self.start_game)
+        play_btn.pack(pady=10)
+
+        how_btn = self.make_button("Cara Bermain", self.show_help)
+        how_btn.pack(pady=10)
+
+        back_btn = self.make_button("Kembali", self.show_welcome)
+        back_btn.pack(pady=10)
+
+    # -------------------- Cara Bermain ------------------------ #
+    def show_help(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        title = tk.Label(self.root, text="Cara Bermain",
+                         font=("Segoe UI", 22,"bold"), fg=ACCENT, bg=BG)
+        title.pack(pady=20)
+
+        help_text = (
+            "1. Pemain X selalu mulai duluan.\n"
+            "2. Pemain bergantian menempatkan tanda.\n"
+            "3. Dapatkan 3 tanda berurutan untuk menang.\n"
+            "4. Bisa bermain melawan manusia atau komputer.\n"
+            "5. Pilih tingkat kesulitan sebelum bermain."
+        )
+
+        lbl = tk.Label(self.root, text=help_text, fg=TEXT, bg=BG,
+                       font=("Segoe UI", 12), justify="left")
+        lbl.pack(pady=10)
+
+        back_btn = self.make_button("Kembali", self.show_menu)
+        back_btn.pack(pady=20)
+
+    # ================== Launch the game screen ================== #
+    def start_game(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        TicTacToe(self.root, back_to_menu=self.show_menu)
+
+    # Utility: create animated button
+    def make_button(self, text, cmd):
+        btn = tk.Button(self.root, text=text, font=("Segoe UI", 14),
+                        bg=BTN_BG, fg=TEXT, relief="flat",
+                        width=18, command=cmd)
+
+        btn.bind("<Enter>", lambda e: btn.config(bg=BTN_HV))
+        btn.bind("<Leave>", lambda e: btn.config(bg=BTN_BG))
+        return btn
+
+
+# ===============================================================
+#                        TIC TAC TOE GAME
+# ===============================================================
+class TicTacToe:
+    def __init__(self, root, back_to_menu):
+        self.root = root
+        self.back_to_menu = back_to_menu
+
+        self.board = [None]*9
+        self.current = "X"
+        self.game_over = False
+
+        self.mode_var = tk.StringVar(value="human")
+        self.diff_var = tk.StringVar(value="hard")
+
+        self.buttons = []
+
+        self.build_ui()
+
+    # ------------------------- UI --------------------------- #
+    def build_ui(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+        title = tk.Label(self.root, text="Tic Tac Toe",
+                         font=("Segoe UI", 22,"bold"),
+                         fg=ACCENT, bg=BG)
+        title.pack(pady=8)
+
+        ctrl = tk.Frame(self.root, bg=BG)
+        ctrl.pack()
+
+        tk.Label(ctrl, text="Mode:", bg=BG, fg=TEXT).grid(row=0, column=0, padx=5)
+        om1 = tk.OptionMenu(ctrl, self.mode_var, "human", "computer")
+        om1.config(bg=BTN_BG, fg=TEXT)
+        om1["menu"].config(bg=BTN_BG, fg=TEXT)
+        om1.grid(row=0, column=1, padx=4)
+
+        tk.Label(ctrl, text="Kesulitan:", bg=BG, fg=TEXT).grid(row=0, column=2, padx=5)
+        om2 = tk.OptionMenu(ctrl, self.diff_var, "easy", "medium", "hard")
+        om2.config(bg=BTN_BG, fg=TEXT)
+        om2["menu"].config(bg=BTN_BG, fg=TEXT)
+        om2.grid(row=0, column=3, padx=4)
+
+        tk.Button(ctrl, text="Restart", command=self.restart,
+                  bg=ACCENT).grid(row=0, column=4, padx=10)
+
+        tk.Button(ctrl, text="Menu", command=self.back_to_menu,
+                  bg=RED).grid(row=0, column=5, padx=10)
+
+        self.status = tk.Label(self.root, text="", bg=BG, fg=TEXT)
+        self.status.pack(pady=4)
+
+        board = tk.Frame(self.root, bg=BG)
+        board.pack(pady=12)
+
+        for i in range(9):
+            lbl = tk.Label(board, text="", font=("Segoe UI", 24, "bold"),
+                           width=4, height=2, bg=BTN_BG, fg=TEXT)
+            lbl.grid(row=i//3, column=i%3, padx=6, pady=6)
+
+            lbl.bind("<Enter>", lambda e, w=lbl: w.config(bg=BTN_HV))
+            lbl.bind("<Leave>", lambda e, w=lbl: w.config(bg=BTN_BG))
+            lbl.bind("<Button-1>", lambda e, idx=i: self.on_click(idx))
+
+            self.buttons.append(lbl)
+
+        self.update_status()
+
+    # -------------------- USER CLICK --------------------- #
+    def on_click(self, idx):
+        if self.game_over: return
+        if self.board[idx] is not None: return
+
+        if self.mode_var.get() == "computer" and self.current == "O":
+            return
+
+        self.place(idx, self.current)
+        play_sound(self.root, "click")
+
+        if self.check_end(): return
+
+        self.current = "O" if self.current == "X" else "X"
+        self.update_status()
+        return
+        
+
+        if self.mode_var.get() == "computer":
+            self.root.after(200, self.computer_move)
+
+    def place(self, idx, symbol):
+        self.board[idx] = symbol
+        color = ACCENT if symbol=="X" else RED
+        self.buttons[idx].config(text=symbol, fg=color)
+
+    # -------------------- COMPUTER MOVE ------------------ #
+    def computer_move(self):
+        diff = self.diff_var.get()
+
+        if diff == "easy":
+            move = self.random_ai()
+        elif diff == "medium":
+            move = self.random_ai() if random.random()<0.5 else self.minimax_ai(3)
+        else:
+            move = self.minimax_ai(None)
+
+        self.place(move, "O")
+        play_sound(self.root, "click")
+
+        if self.check_end(): return
+
+        self.current = "X"
+        self.update_status()
+
+    def random_ai(self):
+        available = [i for i,v in enumerate(self.board) if v is None]
+        return random.choice(available)
+
+    # ------------------- MINIMAX -------------------------- #
+    def minimax_ai(self, depth_limit):
+        best_score = -9999
+        best_move = None
+
+        for i in range(9):
+            if self.board[i] is None:
+                self.board[i] = "O"
+                score = self.minimax(False, 0, depth_limit)
+                self.board[i] = None
+
+                if score > best_score:
+                    best_score = score
+                    best_move = i
+
+        return best_move
+
+    def minimax(self, maximizing, depth, limit):
+        winner = self.get_winner()
+        if winner == "O": return 10 - depth
+        if winner == "X": return depth - 10
+        if winner == "Draw": return 0
+
+        if limit is not None and depth >= limit:
+            return 0
+
+        if maximizing:
+            best = -9999
+            for i in range(9):
+                if self.board[i] is None:
+                    self.board[i] = "O"
+                    val = self.minimax(False, depth+1, limit)
+                    self.board[i] = None
+                    best = max(best, val)
+            return best
+        else:
+            best = 9999
+            for i in range(9):
+                if self.board[i] is None:
+                    self.board[i] = "X"
+                    val = self.minimax(True, depth+1, limit)
+                    self.board[i] = None
+                    best = min(best, val)
+            return best
+
+    # -------------------- GAME STATE ---------------------- #
+    def get_winner(self):
+        for a,b,c in WINS:
+            if self.board[a] and self.board[a]==self.board[b]==self.board[c]:
+                return self.board[a]
+        if all(self.board): return "Draw"
+        return None
+
+    def check_end(self):
+        w = self.get_winner()
+        if not w: return False
+
+        self.game_over = True
+
+        if w == "Draw":
+            messagebox.showinfo("Seri", "Permainan Berakhir Seri!")
+        else:
+            play_sound(self.root, "win")
+            messagebox.showinfo("Pemenang", f"Pemain {w} menang!")
+
+        return True
+
+    # --------------------- RESET --------------------------- #
+    def restart(self):
+        self.board = [None]*9
+        self.current = "X"
+        self.game_over = False
+        for b in self.buttons:
+            b.config(text="", bg=BTN_BG, fg=TEXT)
+        self.update_status()
+
+    def update_status(self):
+        mode = "vs Komputer" if self.mode_var.get()=="computer" else "2 Pemain"
+        diff = self.diff_var.get().capitalize()
+        self.status.config(text=f"Giliran: {self.current}    Mode: {mode} ({diff})")
+
+
+# ===============================================================
+# RUN PROGRAM
+# ===============================================================
+root = tk.Tk()
+MainApp(root)
+root.mainloop() 
